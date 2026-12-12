@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kimoprompter_v1</title>
+<meta name="claude:search" content="A fullscreen teleprompter that doubles as a light panel for recording videos. The whole screen glows in an adjustable colour or colour temperature while a movable dark box scrolls the script in Arabic or English. Speed, play and pause are controlled from the keyboard or a wireless presentation remote. Also known as an autocue or prompter app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;600&family=Roboto:wght@400;700&family=Source+Serif+4:wght@400;600&family=Cairo:wght@400;600;700&family=Tajawal:wght@400;500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&family=Noto+Kufi+Arabic:wght@400;600&family=Amiri:wght@400;700&family=Almarai:wght@400;700&family=Readex+Pro:wght@400;600&display=swap">
+<style>
+/* VOICE: a quiet studio tool; the screen is the light, the controls stay out of the way
+   IDEA: a broadcast autocue hood laid flat on a lightbox
+   PICTURE: the glowing screen and the dark reading window are the whole picture
+   COLOUR and TYPE: light colour is set by the user; controls in graphite with one blue accent; Inter + Cairo
+   LAYOUT: full-bleed light, floating reading box, slide-in control drawer on the right */
+:root{color-scheme:dark;--p:#15171c;--p2:#20232a;--ln:#2c3039;--pi:#eceef2;--pm:#9aa1ad;--acc:#3d8bff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#fff;color:var(--pi);font:15px/1.45 Inter,"Segoe UI",Tahoma,sans-serif;transition:background-color .25s}
+body.idle{cursor:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body class="edit">
+
+<style>
+#box{position:fixed;overflow:hidden;touch-action:none;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+body.edit #box{outline:2px dashed rgba(61,139,255,.9);outline-offset:3px;cursor:move}
+#view{position:absolute;inset:0;overflow:hidden}
+#roll{position:relative;will-change:transform;display:flow-root}
+#roll p:last-child{margin-bottom:0}
+#roll p{margin:0 0 .3em;overflow-wrap:anywhere}
+#roll p.gap{height:.45em;margin:0}
+#roll p.cue{font-size:.5em;opacity:.55;margin:.5em 0 .2em;font-weight:600}
+#eye{position:absolute;left:0;right:0;height:0;border-top:1px solid rgba(255,255,255,.16);pointer-events:none}
+#eye::before,#eye::after{content:"";position:absolute;top:-8px;border:8px solid transparent}
+#eye::before{left:0;border-left-color:#ff4d5a}#eye::after{right:0;border-right-color:#ff4d5a}
+#prog{position:absolute;left:0;bottom:0;height:6px;width:0;background:rgba(255,255,255,.4)}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;padding:5px 12px;border-radius:99px;font:600 14px Inter,sans-serif;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#cd{position:absolute;inset:0;display:none;place-items:center;font:700 min(120px,40vh) Inter,sans-serif;color:#fff;background:rgba(0,0,0,.4)}
+#grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;display:none;background:linear-gradient(135deg,transparent 55%,rgba(255,255,255,.7) 55%)}
+body.edit #grip{display:block}
+</style>
+<div id="box"><div id="view"><div id="roll"></div></div><div id="eye"></div><div id="prog"></div><div id="cd"></div><div id="toast"></div><div id="grip" title="Drag to resize"></div></div>
+
+<style>
+#fab{position:fixed;top:14px;left:14px;display:flex;gap:8px;z-index:7;transition:opacity .3s}
+body.idle #fab{opacity:0;pointer-events:none}
+#fab button{width:44px;height:44px;padding:0;background:rgba(21,23,28,.8);border-color:transparent}
+svg.i{width:20px;height:20px;fill:currentColor;vertical-align:middle}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(390px,100vw);background:var(--p);transform:translateX(calc(100% + 60px));transition:transform .25s;display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(0,0,0,.35);z-index:5}
+body.edit #panel{transform:none}
+.ph{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.ph h1{font-size:17px;margin:0;flex:1}
+.tp{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.tp .spd{margin-inline-start:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#status{padding:0 16px 10px;color:var(--pm);font-size:13px;border-bottom:1px solid var(--ln)}
+.pb{overflow-y:auto;overflow-x:hidden;flex:1;padding:0 16px 30px}
+details{border-bottom:1px solid var(--ln)}
+summary{cursor:pointer;font-weight:600;padding:13px 0}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0}
+.row output{text-align:right;color:var(--pm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row2{display:grid;grid-template-columns:7.2em minmax(0,1fr);align-items:center;gap:8px;margin:8px 0}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=color]{width:44px;height:36px;padding:2px;background:var(--p2);border:1px solid var(--ln);border-radius:8px}
+select,input[type=text],textarea{width:100%;background:var(--p2);color:var(--pi);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px}
+textarea{min-height:210px;resize:vertical;line-height:1.55;font-family:Inter,Cairo,"Segoe UI",sans-serif}
+button{font:inherit;background:var(--p2);color:var(--pi);border:1px solid var(--ln);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#4b5260}button.pri{background:var(--acc);border-color:var(--acc);color:#fff;width:52px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.sw button{min-height:34px;padding:0 10px 0 5px;display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.sw i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.sw button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.chk{display:flex;gap:10px;align-items:center;margin:8px 0;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.hint{color:var(--pm);font-size:13px;margin:6px 0 10px}
+h3{font-size:13px;color:var(--pm);font-weight:600;margin:12px 0 2px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:7px 0;border-top:1px solid var(--ln);vertical-align:top}td:first-child{width:42%;padding-inline-end:8px}
+.chip{min-height:30px;padding:0 8px;margin:0 4px 4px 0;font-size:13px}.chip.add{color:var(--acc)}.chip.on{background:var(--acc);color:#fff}
+ul.tips{padding-inline-start:18px;margin:6px 0;color:var(--pm);font-size:13px}ul.tips li{margin:4px 0}
+</style>
+<div id="fab">
+ <button id="openP" title="Show or hide controls (H)" aria-label="Show or hide controls"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h11v2H3zm15 0h3v2h-3zm-3-2h2v6h-2zM3 16h4v2H3zm8 0h10v2H11zm-3-2h2v6H8z"/></svg></button>
+ <button id="fsB" title="Fullscreen (F)" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+</div>
+
+<style>
+#focus{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;background:#15171c;color:#fff;border-radius:99px;padding:10px 18px;font:600 14px Inter,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:calc(100vw - 32px);text-align:center;cursor:pointer}
+#focus[hidden]{display:none}
+</style>
+<div id="focus" hidden>Click anywhere on the screen once, so the remote can control the prompter</div>
+
+<aside id="panel" aria-label="Controls">
+ <div class="ph"><h1>kimoprompter_v1</h1><button id="fsB2" title="Fullscreen (F)">Fullscreen</button><button id="closeP" title="Hide controls (H)" aria-label="Hide controls">✕</button></div>
+ <div class="tp">
+  <button id="rst" title="Back to start (Home)" aria-label="Back to start"><svg class="i" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6L18 18V6z"/></svg></button>
+  <button id="slw" title="Slower (Page Up)" aria-label="Slower">−</button>
+  <button id="ply" class="pri" title="Play / pause (F5, Esc, Space)" aria-label="Play or pause"></button>
+  <button id="fst" title="Faster (Page Down)" aria-label="Faster">+</button>
+  <span class="spd" id="spdT"></span>
+ </div>
+ <div id="status"></div>
+ <div class="pb">
+
+ <details open><summary>Script</summary>
+  <div class="row2"><span>Script</span><select id="sel"></select></div>
+  <div class="row2"><span>Name</span><input type="text" id="nm"></div>
+  <textarea id="txt" dir="auto" spellcheck="false" aria-label="Script text"></textarea>
+  <div class="hint" id="stats"></div>
+  <div class="btns"><button id="new">New</button><button id="del">Delete</button><label><button type="button" id="impB">Import .txt / .md</button><input type="file" id="imp" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden></label></div>
+  <p class="hint">Each line keeps its own direction, so Arabic and English can sit in one script. A line starting with # is a small cue you can jump to with [ and ]. Markdown works too: headings become cues, and marks such as **bold**, links, list bullets and code fences are hidden on screen. You can also drop a .txt or .md file on the screen.</p>
+ </details>
+
+ <details open><summary>Text</summary>
+  <div class="row2"><span>English font</span><select data-k="enFont"><option value="Inter">Inter</option><option value="Atkinson Hyperlegible">Atkinson Hyperlegible</option><option value="Lexend">Lexend</option><option value="Roboto">Roboto</option><option value="Source Serif 4">Source Serif 4</option><option value="same">Same as Arabic font</option></select></div>
+  <div class="row2"><span>Arabic font</span><select data-k="arFont"><option>Cairo</option><option>Tajawal</option><option>IBM Plex Sans Arabic</option><option>Readex Pro</option><option>Almarai</option><option>Noto Kufi Arabic</option><option>Noto Naskh Arabic</option><option>Amiri</option></select></div>
+  <label class="row"><span>Size</span><input type="range" data-k="size" min="16" max="160" step="1" data-u="px"><output></output></label>
+  <label class="row"><span>Line spacing</span><input type="range" data-k="lh" min="1" max="2.4" step="0.05"><output></output></label>
+  <div class="row2"><span>Weight</span><select data-k="weight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select></div>
+  <div class="row2"><span>Alignment</span><select data-k="align"><option value="start">Follow language</option><option value="center">Centred</option></select></div>
+  <h3>Text colour</h3><div class="sw" id="swText"></div>
+  <div class="row2"><span>Custom</span><input type="color" data-k="textCol"></div>
+  <label class="chk"><input type="checkbox" data-k="mirrorX">Mirror left–right (for beam-splitter glass)</label>
+  <label class="chk"><input type="checkbox" data-k="mirrorY">Flip upside down</label>
+ </details>
+
+ <details open><summary>Prompter box</summary>
+  <label class="row"><span>Width</span><input type="range" data-k="boxW" min="100" max="3000" step="10" data-u=" px"><output></output></label>
+  <label class="row"><span>Height</span><input type="range" data-k="boxH" min="80" max="2000" step="10" data-u=" px"><output></output></label>
+  <label class="row"><span>Across</span><input type="range" data-k="cx" min="0" max="100" step="0.5" data-u="%"><output></output></label>
+  <label class="row"><span>Down</span><input type="range" data-k="cy" min="0" max="100" step="0.5" data-u="%"><output></output></label>
+  <div class="btns"><button id="ctr">Centre the box</button></div>
+  <p class="hint">With these controls open you can drag the box to move it and drag its corner to resize it.</p>
+  <h3>Box colour</h3><div class="sw" id="swBox"></div>
+  <div class="row2"><span>Custom</span><input type="color" data-k="boxCol"></div>
+  <label class="row"><span>Opacity</span><input type="range" data-k="boxOp" min="0" max="1" step="0.05"><output></output></label>
+  <label class="row"><span>Corners</span><input type="range" data-k="radius" min="0" max="60" step="1" data-u="px"><output></output></label>
+  <label class="row"><span>Side margin</span><input type="range" data-k="pad" min="0" max="160" step="2" data-u=" px"><output></output></label>
+  <label class="row"><span>Reading line</span><input type="range" data-k="eye" min="5" max="95" step="1" data-u="%"><output></output></label>
+  <p class="hint">Where the line you are reading sits in the box, from 5% (near the top) to 95% (near the bottom). The red markers show it.</p>
+  <label class="chk"><input type="checkbox" data-k="eyeOn">Show reading-line markers</label>
+  <label class="chk"><input type="checkbox" data-k="fade">Fade text at the top and bottom</label>
+  <label class="chk"><input type="checkbox" data-k="progress">Show progress bar</label>
+ </details>
+
+ <details open><summary>Light panel</summary>
+  <label class="chk"><input type="checkbox" data-k="hidden">Light only (hide the text box) — black-screen button</label>
+  <h3>White temperature</h3><div class="sw" id="swK"></div>
+  <label class="row"><span>Temperature</span><input type="range" data-k="kelvin" min="2000" max="10000" step="100" data-u="K"><output></output></label>
+  <h3>Colours</h3><div class="sw" id="swC"></div>
+  <div class="row2"><span>Custom</span><input type="color" data-k="colour"></div>
+  <label class="row"><span>Brightness</span><input type="range" data-k="bright" min="5" max="100" step="1" data-u="%"><output></output></label>
+  <p class="hint">100% is the brightest the screen can give. Raise the monitor's own brightness for more light, and turn off Windows Night light, which tints every white warm.</p>
+ </details>
+
+ <details><summary>Playback</summary>
+  <label class="row"><span>Speed</span><input type="range" id="splR" min="0.1" max="10" step="0.1" aria-label="Speed, right is faster"><output id="splO"></output></label>
+  <label class="row"><span>Countdown</span><input type="range" data-k="countdown" min="0" max="10" step="1" data-u=" s"><output></output></label>
+  <p class="hint">Speed is the time each line stays on the reading line, in seconds per line, from 10 (slowest) to 0.1 (fastest). Move the slider right, or press Next on the remote, to go faster by 0.1 s; left or Back to go slower. The countdown runs when you start from the top. The mouse wheel over the box scrolls by hand.</p>
+ </details>
+
+ <details><summary>Remote and keys</summary>
+  <p class="hint"><strong>These controls are set up for a keyboard and the Logitech R800 presenter.</strong> Feel free to reassign them to suit you.</p>
+  <p class="hint">The Logitech R800 sends Page Down (Next), Page Up (Back), F5 and Esc in turn (slideshow button) and a full stop (black-screen button). These are mapped below already. The laser and timer buttons send nothing. To use another remote, choose Assign and press its button. Giving Esc to “Exit full screen” takes it away from Play / pause, so the R800’s play button will then also leave full screen.</p>
+  <table><tbody id="keys"></tbody></table>
+  <div class="btns"><button id="kdef">Reset to R800 defaults</button></div>
+  <p class="hint">Keys reach the prompter only while its window has focus. If a dark message at the bottom asks you to click the screen, click once anywhere.</p>
+  <p class="hint" id="fsHint"></p>
+ </details>
+
+ <details><summary>Recording tips and reset</summary>
+  <ul class="tips">
+   <li>Place the box straight below the camera lens and keep the reading line high in the box, so your eyes stay close to the lens.</li>
+   <li>A narrow box needs less eye travel from side to side, which shows less on camera.</li>
+   <li>The page asks the computer to keep the screen awake while it is open, where the browser allows it (Chrome, Edge, Safari 16.4+, Firefox 126+).</li>
+  </ul>
+  <div class="btns"><button id="rset">Reset all settings</button></div>
+  <p class="hint">Resetting returns every setting to its default, including the remote keys. Your scripts are kept. Everything is saved in this browser only.</p>
+ </details>
+ </div>
+</aside>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const clone=o=>JSON.parse(JSON.stringify(o)),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const KEY='kimoprompter',OLD_KEY='prompter-light.v1'; // older versions saved under OLD_KEY
+const SAMPLE=`# Intro
+Welcome back. Today I am testing a teleprompter that is also a light panel.
+The text scrolls inside this dark box while the rest of the screen lights my face.
+
+# بالعربية
+أهلاً بكم من جديد. اليوم أجرّب شاشة تلقين تعمل أيضاً كلوح إضاءة.
+يمكنكم الكتابة بالعربية أو بالإنجليزية، ويتغيّر اتجاه كل سطر تلقائياً.
+الكاميرا Insta360 Luna Ultra على الحامل أمام الشاشة مباشرة.
+
+# Controls
+Press Next on the remote to speed up and Back to slow down.
+The slideshow button plays and pauses. The black-screen button hides the text and leaves only the light.
+
+# Outro
+Thanks for watching. See you in the next video.
+شكراً للمشاهدة، نلتقي في الفيديو القادم.`;
+const DKEYS={play:['F5','Escape',' '],faster:['PageDown','ArrowUp'],slower:['PageUp','ArrowDown'],back:['ArrowLeft'],fwd:['ArrowRight'],restart:['Home'],hide:['.','>','b'],prevSec:['['],nextSec:[']'],panel:['h'],full:['f'],exitFs:[]};
+const DEF={scripts:[{name:'Sample script',text:SAMPLE}],cur:0,enFont:'Inter',arFont:'Cairo',size:48,lh:1.45,weight:'600',align:'start',textCol:'#ffffff',mirrorX:false,mirrorY:false,
+ boxW:570,boxH:570,cx:50,cy:45,boxCol:'#16181c',boxOp:1,radius:14,pad:24,eye:28,eyeOn:true,fade:true,progress:true,hidden:false,
+ lightMode:'k',kelvin:6500,colour:'#ffffff',bright:100,spl:2.5,countdown:3,keys:DKEYS,pos:0};
+let S={};try{S=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY))||{}}catch(_){}
+// Earlier versions kept the box in cm (with a px-per-cm calibration) and speed as a level 0–40
+if(S&&S.pxcm){const k=S.pxcm;['boxW','boxH'].forEach(n=>{if(typeof S[n]==='number')S[n]=Math.round(S[n]*k/10)*10});if(typeof S.pad==='number')S.pad=Math.round(S.pad*k/2)*2}
+if(S&&typeof S.speed==='number'&&S.spl==null)S.spl=S.speed>0?Math.min(10,Math.max(0.1,Math.round(250/S.speed)/10)):10;
+if(S){delete S.pxcm;delete S.speed}
+S=Object.assign(clone(DEF),S);S.keys=Object.assign(clone(DKEYS),S.keys||{});
+S.eye=clamp(Number.isFinite(+S.eye)?+S.eye:28,5,95);
+if(!Array.isArray(S.scripts)||!S.scripts.length)S.scripts=clone(DEF.scripts);if(!(S.cur<S.scripts.length))S.cur=0;
+const saveNow=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}};
+let st;const save=()=>{clearTimeout(st);st=setTimeout(saveNow,250)};
+try{if(!localStorage.getItem(KEY))saveNow()}catch(_){} // copy older saved data to the new name (the old copy stays as a backup)
+addEventListener('pagehide',()=>{S.pos=pos;saveNow()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){S.pos=pos;saveNow()}});
+
+const TEXTC=[['White','#ffffff'],['Warm white','#fff1d2'],['Yellow','#ffe14d'],['Pale cyan','#c4f4ff']];
+const BOXC=[['Black','#000000'],['Charcoal','#16181c'],['Dark grey','#2c2f36'],['Navy','#0b1c3a'],['Deep blue','#123577']];
+const LK=[['Tungsten',2700],['Warm',3200],['Neutral',4300],['Daylight',5600],['Cool',6500],['Blue sky',8000]];
+const LC=[['Pure white','#ffffff'],['Purple','#8b3dff'],['Pink','#ff4fa3'],['Magenta','#e43cff'],['Green','#22d36b'],['Teal','#16c7c1'],['Blue','#2b6cff'],['Orange','#ff8a1f'],['Red','#ff2e3a']];
+const ACTS=[['play','Play / pause'],['faster','Faster'],['slower','Slower'],['back','Back two lines'],['fwd','Forward two lines'],['restart','Back to start'],['hide','Light only (hide box)'],['prevSec','Previous cue'],['nextSec','Next cue'],['panel','Show / hide controls'],['full','Fullscreen'],['exitFs','Exit full screen (choose Assign, then press Esc)']];
+const PRETTY={' ':'Space',PageDown:'Page Down',PageUp:'Page Up',Escape:'Esc',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→','.':'. (full stop)'};
+
+const box=$('#box'),view=$('#view'),roll=$('#roll'),eye=$('#eye'),prog=$('#prog'),cd=$('#cd'),grip=$('#grip'),tst=$('#toast');
+let pos=0,max=0,playing=false,last=null,cdT=null,learning=null;
+
+function k2rgb(k){const t=k/100;let r,g,b;
+ if(t<=66){r=255;g=99.4708025861*Math.log(t)-161.1195681661;b=t<=19?0:138.5177312231*Math.log(t-10)-305.0447927307}
+ else{r=329.698727446*Math.pow(t-60,-0.1332047592);g=288.1221695283*Math.pow(t-60,-0.0755148492);b=255}
+ return[r,g,b].map(v=>clamp(Math.round(v),0,255))}
+const h2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)||0);
+const toHex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join('');
+const bg=()=>{const c=S.lightMode==='k'?k2rgb(S.kelvin):h2rgb(S.colour);return`rgb(${c.map(v=>Math.round(v*S.bright/100)).join(',')})`};
+const fam=()=>(S.enFont==='same'?'':`"${S.enFont}",`)+`"${S.arFont}","Segoe UI",Tahoma,Arial,sans-serif`;
+const lineH=()=>S.size*S.lh;
+const pps=()=>lineH()/S.spl;
+const splT=()=>'Speed '+S.spl.toFixed(1)+' sec/line';
+
+function md(L){let t=L.trim();
+ if(/^(```|~~~|<!--.*-->$|(\*\s*){3,}$|(-\s*){3,}$|(_\s*){3,}$|\|?\s*:?-{3,})/.test(t))return null;
+ t=t.replace(/^>+\s?/,'').replace(/^[-*+]\s+(\[[ xX]\]\s+)?/,'').replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
+  .replace(/(\*\*|__)(.+?)\1/g,'$2').replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,!?:;،]|$)/g,'$1$2').replace(/`([^`]+)`/g,'$1').replace(/~~(.+?)~~/g,'$1').replace(/<[^>]+>/g,'');
+ if(/^\|.*\|$/.test(t))t=t.slice(1,-1).split('|').map(s=>s.trim()).join('  ·  ');
+ return t.trim()}
+function render(){roll.textContent='';let fence=false;for(const L of S.scripts[S.cur].text.split(/\r?\n/)){
+ if(/^\s*(```|~~~)/.test(L)){fence=!fence;continue}
+ const raw=L.trim(),t=fence?raw:raw[0]==='#'?raw:md(L);if(t===null)continue;const p=document.createElement('p');p.dir='auto';
+ if(!t)p.className='gap';else if(t[0]==='#'){p.className='cue';p.textContent=fence?t:md(t.replace(/^#+\s*/,''))||''}else p.textContent=t;roll.append(p)}measure();stats()}
+let off=0;
+function measure(){max=Math.max(0,roll.offsetHeight-lineH());pos=clamp(pos,0,max)}
+function apply(){
+ document.body.style.backgroundColor=bg();
+ const W=innerWidth,H=innerHeight,w=Math.min(S.boxW,W),h=Math.min(S.boxH,H);
+ const l=clamp(S.cx/100*W-w/2,0,W-w),t=clamp(S.cy/100*H-h/2,0,H-h),[r,g,b]=h2rgb(S.boxCol);
+ Object.assign(box.style,{width:w+'px',height:h+'px',left:l+'px',top:t+'px',borderRadius:S.radius+'px',background:`rgba(${r},${g},${b},${S.boxOp})`,visibility:S.hidden?'hidden':'visible'});
+ const c=h*S.eye/100,pad=S.pad;off=c-lineH()/2;
+ Object.assign(roll.style,{fontFamily:fam(),fontSize:S.size+'px',lineHeight:S.lh,fontWeight:S.weight,color:S.textCol,textAlign:S.align,paddingTop:'0px',paddingBottom:'0px',paddingLeft:pad+'px',paddingRight:pad+'px'});
+ view.style.transform=`scale(${S.mirrorX?-1:1},${S.mirrorY?-1:1})`;
+ const m=S.fade?`linear-gradient(to bottom,transparent 0,#000 ${Math.min(S.eye*.6,30)}%,#000 ${Math.max(72,Math.min(100,S.eye+12))}%,transparent 100%)`:'none';
+ view.style.webkitMaskImage=m;view.style.maskImage=m;
+ eye.style.top=(S.mirrorY?h-c:c)+'px';eye.style.display=S.eyeOn?'block':'none';
+ prog.style.display=S.progress?'block':'none';
+ measure()}
+
+function tick(t){if(playing){if(last!=null){pos+=pps()*(t-last)/1000;if(pos>=max){pos=max;pause();toast('End of script')}}last=t}else last=null;
+ roll.style.transform=`translate3d(0,${off-pos}px,0)`;prog.style.width=(max?pos/max*100:0)+'%';requestAnimationFrame(tick)}
+let tt;function toast(m){tst.textContent=m;tst.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>tst.style.opacity=0,1200)}
+function start(){if(pos>=max-1)pos=0;if(S.countdown>0&&pos<2){let c=S.countdown;cd.textContent=c;cd.style.display='grid';
+ cdT=setInterval(()=>{c--;if(c<=0){clearInterval(cdT);cdT=null;cd.style.display='none';go()}else cd.textContent=c},1000)}else go();ui()}
+function go(){playing=true;last=null;wake();ui()}
+function pause(){if(cdT){clearInterval(cdT);cdT=null;cd.style.display='none'}playing=false;S.pos=pos;save();ui()}
+function setSpl(v){S.spl=clamp(Math.round(v*10)/10,0.1,10);toast(splT());vals();save();ui()}
+function nudge(d){pos=clamp(pos+d*lineH()*2,0,max)}
+function jump(d){const pt=0,c=[...roll.querySelectorAll('.cue')].map(e=>e.offsetTop-pt);
+ const g=lineH()*.6,n=d>0?c.find(y=>y>pos+g):c.reverse().find(y=>y<pos-g);if(n!=null){pos=clamp(n,0,max);toast(d>0?'Next cue':'Previous cue')}}
+const A={play:()=>(playing||cdT)?pause():start(),faster:()=>setSpl(S.spl-0.1),slower:()=>setSpl(S.spl+0.1),back:()=>nudge(-1),fwd:()=>nudge(1),
+ restart:()=>{pause();pos=0;toast('Back to start')},exitFs:()=>{if(!fsEl())return;if(playing||cdT)pause();fsMine=true;fsExit().catch(()=>{});toast('Left full screen')},hide:()=>{S.hidden=!S.hidden;apply();vals();save()},prevSec:()=>jump(-1),nextSec:()=>jump(1),panel:()=>panel(),full:()=>full()};
+const REP=['faster','slower','back','fwd'];
+
+function panel(o){document.body.classList.toggle('edit',o);if(document.body.classList.contains('edit')){document.body.classList.remove('idle')}}
+const isMac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),osFs=isMac?'Ctrl+Cmd+F':'F11';
+let fsMine=false;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+const fsReq=()=>{const d=document.documentElement;return d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen?Promise.resolve(d.webkitRequestFullscreen()):Promise.reject(new Error('none'))};
+const fsExit=()=>document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen?Promise.resolve(document.webkitExitFullscreen()):Promise.resolve();
+// Chrome and Edge can give Esc to the page while in full screen (Keyboard Lock). Then a tap of Esc
+// (also what the R800 play button sends) plays/pauses, and only holding Esc leaves full screen.
+let kbLock=false;
+async function full(){
+ try{if(fsEl()){fsMine=true;await fsExit()}else{await fsReq();kbLock=false;
+  try{if(navigator.keyboard&&navigator.keyboard.lock){await navigator.keyboard.lock(['Escape']);kbLock=true}}catch(_){}
+  toast(kbLock?'Full screen: Esc plays/pauses · F or hold Esc to leave':'Full screen: Esc leaves it')}}
+ catch(_){toast('Full screen is blocked here: press '+osFs)}}
+// Esc always ends a page's own full screen. When it does, pause if playing (never start) and stay out.
+function onFs(){fsLabels();if(fsEl())return;kbLock=false;if(fsMine){fsMine=false;return}
+ if(playing||cdT)pause();window.focus();
+ toast('Left full screen')}
+document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);
+function fsLabels(){const on=!!fsEl();$('#fsB2').textContent=on?'Leave full screen':'Fullscreen';
+ $('#fsHint').textContent=`Fullscreen (button or F key): in Chrome and Edge a tap of Esc (and the R800 play button) only plays and pauses; leave with F, the button, or by holding Esc for two seconds. Safari and Firefox always leave on Esc, so there use ${osFs} (the browser’s own full screen, which Esc does not leave) and press it again to leave.`}
+let wl=null;async function wake(){try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+function fmt(el){const v=+el.value,s=el.step||'1',d=s.includes('.')?s.split('.')[1].length:0;return v.toFixed(d)+(el.dataset.u||'')}
+function vals(){$('#splR').value=(10.1-S.spl).toFixed(1);$('#splO').textContent=S.spl.toFixed(1)+' sec/line';$$('[data-k]').forEach(el=>{const v=S[el.dataset.k];if(el.type==='checkbox')el.checked=!!v;else el.value=v;const o=el.parentElement.querySelector('output');if(o)o.textContent=fmt(el)})}
+function sw(sel,items){const el=$(sel);el.textContent='';for(const it of items){const b=document.createElement('button'),i=document.createElement('i');b.type='button';if(it.on)b.className='on';
+ i.style.background=it.c;b.append(i,it.n);b.onclick=()=>{it.f();vals();swatches();apply();save()};el.append(b)}}
+function swatches(){
+ sw('#swText',TEXTC.map(([n,c])=>({n,c,on:S.textCol===c,f:()=>S.textCol=c})));
+ sw('#swBox',BOXC.map(([n,c])=>({n,c,on:S.boxCol===c,f:()=>S.boxCol=c})));
+ sw('#swK',LK.map(([n,k])=>({n:`${n} ${k}K`,c:toHex(k2rgb(k)),on:S.lightMode==='k'&&S.kelvin===k,f:()=>{S.lightMode='k';S.kelvin=k}})));
+ sw('#swC',LC.map(([n,c])=>({n,c,on:S.lightMode==='c'&&S.colour===c,f:()=>{S.lightMode='c';S.colour=c}})))}
+$$('[data-k]').forEach(el=>{const onIn=()=>{const k=el.dataset.k;S[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+ if(k==='kelvin')S.lightMode='k';if(k==='colour')S.lightMode='c';const o=el.parentElement.querySelector('output');if(o)o.textContent=fmt(el);
+ if(['kelvin','colour','textCol','boxCol'].includes(k))swatches();
+ apply();save();ui()};
+ // Safari and older Firefox may not fire input on checkboxes and drop-downs: listen to change too
+ el.addEventListener('input',onIn);if(el.type==='checkbox'||el.tagName==='SELECT'||el.type==='color')el.addEventListener('change',onIn)});
+
+$('#splR').addEventListener('input',e=>{S.spl=clamp(Math.round((10.1-(+e.target.value))*10)/10,0.1,10);$('#splO').textContent=S.spl.toFixed(1)+' sec/line';save();ui()});
+function keysUI(){const tb=$('#keys');tb.textContent='';for(const[a,label]of ACTS){const tr=document.createElement('tr'),th=document.createElement('td'),td=document.createElement('td');th.textContent=label;
+ for(const k of S.keys[a]||[]){const c=document.createElement('button');c.type='button';c.className='chip';c.textContent=(PRETTY[k]||k.toUpperCase())+'  ×';c.title='Remove this key';
+  c.onclick=()=>{S.keys[a]=S.keys[a].filter(x=>x!==k);keysUI();save()};td.append(c)}
+ const as=document.createElement('button');as.type='button';as.className='chip add'+(learning===a?' on':'');as.textContent=learning===a?'Press a key…':'+ Assign';
+ as.onclick=()=>{learning=learning===a?null:a;keysUI()};td.append(as);tr.append(th,td);tb.append(tr)}}
+$('#kdef').onclick=()=>{S.keys=clone(DKEYS);keysUI();save();toast('R800 keys restored')};
+
+const norm=e=>e.key.length===1?e.key.toLowerCase():e.key;
+const GLOBAL=['PageUp','PageDown','F5','Escape'];
+addEventListener('keydown',e=>{wake();const k=norm(e);
+ if(k==='Escape'&&!learning&&fsEl()&&!kbLock){e.preventDefault();if(playing||cdT)pause();fsMine=true;fsExit().catch(()=>{});toast('Left full screen');return}
+ if(learning){if(['Shift','Control','Alt','Meta'].includes(k))return;e.preventDefault();for(const a in S.keys)S.keys[a]=S.keys[a].filter(x=>x!==k);
+  (S.keys[learning]=S.keys[learning]||[]).push(k);learning=null;keysUI();save();toast('Key assigned');return}
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ const t=e.target,field=t.matches&&t.matches('textarea,select,input:not([type=checkbox]):not([type=color])');
+ if(field&&!GLOBAL.includes(k))return;
+ if(k==='F5')e.preventDefault();
+ const a=Object.keys(S.keys).find(x=>(S.keys[x]||[]).includes(k));if(!a)return;
+ e.preventDefault();if(e.repeat&&!REP.includes(a))return;
+ if(document.activeElement&&document.activeElement.tagName==='BUTTON')document.activeElement.blur();
+ A[a]()},true);
+
+const playI='<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',pauseI='<svg class="i" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function ui(){$('#ply').innerHTML=(playing||cdT)?pauseI:playI;$('#spdT').textContent=splT();
+ const r=(max-pos)/pps();$('#status').textContent=(cdT?'Counting down':playing?'Playing':'Paused')+' · '+mmss(r)+' left at this speed'}
+setInterval(ui,500);
+function stats(){const tx=S.scripts[S.cur].text,w=tx.split(/\s+/).filter(Boolean).length;$('#stats').textContent=`${w} words · about ${mmss(w/140*60)} at a 140 words-per-minute speaking pace`}
+
+const sel=$('#sel'),nm=$('#nm'),txt=$('#txt');
+function loadScript(){sel.textContent='';S.scripts.forEach((s,i)=>sel.add(new Option(s.name||'Untitled',i)));sel.value=S.cur;nm.value=S.scripts[S.cur].name;txt.value=S.scripts[S.cur].text;pos=0;render()}
+sel.onchange=()=>{S.cur=+sel.value;loadScript();save()};
+nm.oninput=()=>{S.scripts[S.cur].name=nm.value;sel.options[S.cur].text=nm.value||'Untitled';save()};
+txt.oninput=()=>{S.scripts[S.cur].text=txt.value;render();save()};
+$('#new').onclick=()=>{S.scripts.push({name:'Script '+(S.scripts.length+1),text:''});S.cur=S.scripts.length-1;loadScript();save();txt.focus()};
+let arm=0;$('#del').onclick=e=>{const b=e.currentTarget;if(!arm){arm=1;b.textContent='Click again to delete';setTimeout(()=>{arm=0;b.textContent='Delete'},3000);return}
+ arm=0;b.textContent='Delete';S.scripts.splice(S.cur,1);if(!S.scripts.length)S.scripts.push({name:'Untitled',text:''});S.cur=Math.max(0,S.cur-1);loadScript();save()};
+function addFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.scripts.push({name:f.name.replace(/\.[^.]+$/,''),text:String(r.result)});S.cur=S.scripts.length-1;loadScript();save();toast('Script imported')};r.readAsText(f,'utf-8')}
+// drop handler and file picker both accept .txt and .md
+$('#impB').onclick=()=>$('#imp').click();$('#imp').onchange=e=>{addFile(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();addFile(e.dataTransfer.files[0])});
+let rarm=0;$('#rset').onclick=e=>{const b=e.currentTarget;if(!rarm){rarm=1;b.textContent='Click again to reset';setTimeout(()=>{rarm=0;b.textContent='Reset all settings'},3000);return}
+ rarm=0;b.textContent='Reset all settings';learning=null;S=Object.assign(clone(DEF),{scripts:S.scripts,cur:S.cur,pos:pos});vals();swatches();keysUI();apply();fsLabels();ui();saveNow();toast('All settings reset')};
+
+$('#ply').onclick=A.play;$('#slw').onclick=A.slower;$('#fst').onclick=A.faster;$('#rst').onclick=A.restart;
+$('#openP').onclick=()=>panel();$('#closeP').onclick=()=>panel(false);$('#fsB').onclick=full;$('#fsB2').onclick=full;
+$('#ctr').onclick=()=>{S.cx=50;S.cy=50;vals();apply();save()};
+
+let drag=null;
+box.addEventListener('pointerdown',e=>{if(!document.body.classList.contains('edit'))return;drag={x:e.clientX,y:e.clientY,cx:S.cx,cy:S.cy,w:S.boxW,h:S.boxH,rs:e.target===grip};box.setPointerCapture(e.pointerId);e.preventDefault()});
+box.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.rs){S.boxW=clamp(Math.round((drag.w+2*dx)/10)*10,100,3000);S.boxH=clamp(Math.round((drag.h+2*dy)/10)*10,80,2000)}
+ else{S.cx=clamp(Math.round((drag.cx+dx/innerWidth*100)*2)/2,0,100);S.cy=clamp(Math.round((drag.cy+dy/innerHeight*100)*2)/2,0,100)}apply();vals()});
+const endDrag=()=>{if(drag){drag=null;save()}};box.addEventListener('pointerup',endDrag);box.addEventListener('pointercancel',endDrag);
+box.addEventListener('wheel',e=>{e.preventDefault();pos=clamp(pos+e.deltaY*.6,0,max)},{passive:false});
+
+let it;const wakeUI=()=>{document.body.classList.remove('idle');clearTimeout(it);it=setTimeout(()=>{if(!document.body.classList.contains('edit'))document.body.classList.add('idle')},2500)};
+addEventListener('pointermove',wakeUI);addEventListener('pointerdown',()=>{wakeUI();wake()});
+addEventListener('resize',apply);
+const rollObs=new ResizeObserver(measure);rollObs.observe(roll);
+if(document.fonts)document.fonts.ready.then(apply);
+
+const fb=$('#focus');fb.onclick=()=>window.focus();setInterval(()=>{fb.hidden=document.hasFocus()},400);
+vals();swatches();keysUI();loadScript();const p0=S.pos||0;apply();pos=clamp(p0,0,max);ui();wakeUI();fsLabels();window.focus();requestAnimationFrame(tick);
+if(document.fonts)document.fonts.ready.then(()=>{if(!playing&&p0)pos=clamp(p0,0,max)});
+}
+</script>
+</body></html>
