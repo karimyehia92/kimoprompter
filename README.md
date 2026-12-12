@@ -2,6 +2,8 @@
 
 A teleprompter and light panel in one HTML file. The screen glows as a soft light for your face, and a movable dark box in the middle scrolls your script. Built for recording videos with the camera in front of the screen.
 
+![kimoprompter: the light panel with the prompter box in the middle and the controls on the right](screenshot.png)
+
 ## Use it
 
 1. Download `kimoprompter_v1.html`.
