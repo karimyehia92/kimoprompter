@@ -14,7 +14,7 @@ A teleprompter and light panel in one HTML file. The screen glows as a soft ligh
 
 Watch the tutorial on YouTube:
 
-[![kimoprompter tutorial on YouTube](https://img.youtube.com/vi/yFei7LfWqvo/hqdefault.jpg)](https://youtu.be/yFei7LfWqvo)
+[![kimoprompter tutorial on YouTube: a free alternative to a teleprompter and a light panel](tutorial-thumbnail.jpg)](https://youtu.be/yFei7LfWqvo)
 
 ## Features
 
