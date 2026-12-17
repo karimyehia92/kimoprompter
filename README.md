@@ -12,7 +12,9 @@ A teleprompter and light panel in one HTML file. The screen glows as a soft ligh
 
 ## Tutorial
 
-A 2-minute screen recording of every feature: [`kimoprompter_tutorial.mp4`](kimoprompter_tutorial.mp4).
+Watch the tutorial on YouTube:
+
+[![kimoprompter tutorial on YouTube](https://img.youtube.com/vi/yFei7LfWqvo/hqdefault.jpg)](https://youtu.be/yFei7LfWqvo)
 
 ## Features
 
