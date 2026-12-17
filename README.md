@@ -6,9 +6,32 @@ A teleprompter and light panel in one HTML file. The screen glows as a soft ligh
 
 ## Use it
 
-1. Download `kimoprompter_v1.html`.
-2. Double-click it to open it in **Chrome** or **Edge** (Windows or Mac). Nothing to install.
-3. Press **F** for full screen and **F5**, **Space** or the remote's play button to start.
+### 1. Download the app (once)
+
+**Easiest:** click **[Download kimoprompter_v1.html](https://github.com/karimyehia92/kimoprompter/releases/latest/download/kimoprompter_v1.html)**. Your browser saves it to your **Downloads** folder.
+
+If that link doesn't work:
+
+1. In the list of files at the top of this page, click **kimoprompter_v1.html**. A page full of code opens. You don't need to read it.
+2. Look at the bar just above the code. At its right end is a small button with a **downward arrow**. When you point at it, it says **"Download raw file"**. Click it.
+3. Your browser saves the file, usually in your **Downloads** folder. If the browser asks whether to keep the file, choose **Keep**.
+
+Tip: move the file somewhere easy to find, such as your Desktop.
+
+### 2. Open it
+
+4. Open your **Downloads** folder: **File Explorer** on Windows, or **Finder** on a Mac.
+5. Double-click **kimoprompter_v1.html**. It opens in your web browser. Nothing is installed.
+6. For the best results, use **Chrome** or **Edge**. If it opens in another browser, right-click the file, choose **Open with**, and pick Chrome or Edge.
+
+### 3. Start recording
+
+7. Paste your script into the **Script** box in the panel on the right.
+8. Click once anywhere on the white screen, then press **F** for full screen.
+9. Press **H** to hide or show the controls.
+10. Press **F5**, **Space** or your remote's play button to start scrolling.
+
+The app works without internet. The first time, it needs internet to load its fonts.
 
 ## Tutorial
 
